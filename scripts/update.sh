@@ -114,6 +114,19 @@ if ! grep -qF "/usr/bin/chronyc serverstats" /etc/sudoers.d/chrony-monitor 2>/de
         bash "$REPO_DIR/scripts/setup-serving-sudo.sh" || log "chronyc sudo setup failed"
 fi
 
+# ldattach left util-linux for util-linux-extra in Ubuntu 25.04; a station
+# installed before the installer knew that has no serial PPS at all.
+PPS_RESTART=0
+if ! command -v ldattach >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
+    log "ldattach missing — installing util-linux-extra"
+    if DEBIAN_FRONTEND=noninteractive apt-get install -y -qq util-linux-extra >/dev/null 2>&1 \
+       && command -v ldattach >/dev/null 2>&1; then
+        PPS_RESTART=1
+    else
+        log "could not install util-linux-extra — serial PPS stays unavailable"
+    fi
+fi
+
 # Refresh the serial-PPS init helper.
 if stale "$REPO_DIR/scripts/init-serial-pps.sh" /usr/local/bin/init-serial-pps.sh; then
     log "init-serial-pps.sh out of date — reinstalling"
@@ -128,6 +141,17 @@ if stale "$REPO_DIR/systemd/serial-pps.service" /etc/systemd/system/serial-pps.s
     install -m 0644 -o root -g root \
         "$REPO_DIR/systemd/serial-pps.service" /etc/systemd/system/serial-pps.service || true
     RELOAD=1
+fi
+
+# ldattach has just appeared: let the PPS scan run for real, and have chronyd
+# pick up the refclock it writes when it finds the port.
+if [ "$PPS_RESTART" -eq 1 ] && systemctl is-enabled --quiet serial-pps.service 2>/dev/null; then
+    [ "$RELOAD" -eq 1 ] && systemctl daemon-reload
+    log "restarting serial-pps now that ldattach is installed"
+    systemctl restart serial-pps.service || true
+    if [ -f /etc/chrony/conf.d/gps-pps.conf ]; then
+        systemctl try-restart gpsd.service chrony.service || true
+    fi
 fi
 
 # Refresh the root-owned copy of the package that the boot resolver imports.

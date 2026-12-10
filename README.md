@@ -344,7 +344,7 @@ journalctl -u serial-pps -u gpsd -u chrony -n 50
 - Python 3.8+
 - chrony (for `chronyc` command)
 - For GPS PPS mode:
-  - util-linux (for `ldattach`)
+  - util-linux (for `ldattach`; on Ubuntu 25.04 and later it is in util-linux-extra)
   - pps-tools (for `ppstest`)
   - gpsd (optional, for NMEA time source)
 

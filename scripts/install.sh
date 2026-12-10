@@ -76,6 +76,13 @@ install_dependencies() {
         fi
     done
 
+    # ldattach attaches the PPS line discipline to the serial port. Ubuntu
+    # moved it out of util-linux into util-linux-extra (25.04 and later), which
+    # a default install does not include.
+    if ! command -v ldattach &>/dev/null; then
+        PACKAGES_NEEDED="$PACKAGES_NEEDED util-linux-extra"
+    fi
+
     if [ -n "$PACKAGES_NEEDED" ]; then
         info "Installing missing packages:$PACKAGES_NEEDED"
         apt-get install -y $PACKAGES_NEEDED

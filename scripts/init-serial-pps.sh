@@ -20,6 +20,16 @@ cleanup_no_hardware() {
     rm -f /var/run/pps-serial-port /var/run/ldattach.pid /var/run/pps-device
 }
 
+# Without ldattach no port can be given the PPS line discipline, and every
+# port would look like it has no PPS. Say so rather than report "no hardware".
+# Ubuntu 25.04 and later ship it in util-linux-extra, not util-linux.
+if ! command -v ldattach >/dev/null 2>&1; then
+    echo "ERROR: ldattach not found — cannot set up serial PPS." >&2
+    echo "Install it with: sudo apt-get install util-linux-extra" >&2
+    cleanup_no_hardware
+    exit 0
+fi
+
 # Clean up any leftover ldattach from previous runs
 pkill ldattach 2>/dev/null || true
 sleep 0.5
@@ -56,7 +66,7 @@ for PORT in $PORTS; do
     echo "Testing $PORT for PPS..."
 
     # Attach PPS line discipline — creates a /dev/ppsN from the DCD pin
-    ldattach 18 "$PORT" 2>/dev/null &
+    ldattach 18 "$PORT" &
     sleep 1
 
     # Find the PPS device for this port
